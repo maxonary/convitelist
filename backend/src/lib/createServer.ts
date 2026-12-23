@@ -50,6 +50,7 @@ const allowedOrigins = rawAllowedOrigins.map(normalizeOrigin);
 console.log('CORS allowedOrigins (normalized):', allowedOrigins);
 
 const app = express();
+if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY);
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 app.use(passport.initialize());
@@ -106,6 +107,7 @@ app.use(passport.initialize());
 app.use(
   cors({
     credentials: true,
+    exposedHeaders: ["X-CSRF-Token"],
     origin(origin, callback) {
       // z.B. bei curl / Postman / serverseitigen Requests ohne Origin
       if (!origin) return callback(null, true);
@@ -189,6 +191,7 @@ app.use((req, res, next) => {
     if (typeof anyReq.csrfToken === "function") {
       const token = anyReq.csrfToken();
       res.setHeader("X-CSRF-Token", token);
+      res.setHeader("Cache-Control", "no-store");
     }
   } catch {
     // If token generation fails, proceed; csurf will still enforce on protected methods
