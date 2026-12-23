@@ -222,8 +222,18 @@ body:has(.home-page) {
   max-width: 100%;
   height: auto;
   max-height: 100px;
-  margin: 0 auto 28px;
+  margin: 0 auto;
   cursor: default;
+}
+
+.home-page .subtitle {
+  position: static;
+  width: max-content;
+  max-width: 100%;
+  margin: 2px 6px 24px auto;
+  font-size: 15px;
+  transform: rotate(-8deg);
+  animation: none;
 }
 
 .home-menu,
