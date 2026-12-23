@@ -35,6 +35,7 @@ RUN npm install --omit=dev --legacy-peer-deps
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
+COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
 COPY --from=builder /app/src/config/schema.prisma ./src/config/schema.prisma
 COPY --from=builder /app/src/config/migrations ./src/config/migrations
 
@@ -48,7 +49,5 @@ EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD node -e "require('http').get('http://localhost:3001/api', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
 
-# Run migrations and start server
-# Check if database exists before running migrations to avoid overwriting existing data
-CMD ["sh", "-c", "if [ ! -f /app/data/prod.db ] || [ ! -s /app/data/prod.db ]; then echo 'Database not found or empty, running migrations...'; npx prisma@5.22.0 migrate deploy --schema=./src/config/schema.prisma; else echo 'Database exists, skipping migrations'; fi && node dist/index.js"]
-
+# Apply pending migrations to both fresh and existing database volumes before serving.
+CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy --schema=./src/config/schema.prisma && exec node dist/index.js"]
