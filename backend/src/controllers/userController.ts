@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AuthenticatedRequest } from '../types/types';
-import { connectRcon, disconnectRcon, sendRconCommand, sanitizeUsername } from '../helpers/rconHelper';
+import { connectRcon, disconnectRcon, sendRconCommand, whitelistUsername } from '../helpers/rconHelper';
 import { isValidUsername } from '../utils/isValidUsername';
 
 const prisma = new PrismaClient();
@@ -102,9 +102,9 @@ export async function approveUser(req: AuthenticatedRequest, res: Response) {
     }
 
     // Sanitize username to prevent command injection
-    const sanitizedUsername = sanitizeUsername(user.minecraftUsername);
+    const accountName = whitelistUsername(user.minecraftUsername, user.gameType);
     
-    if (!sanitizedUsername) {
+    if (!accountName) {
       res.status(400).json({ error: 'Invalid username format' });
       return;
     }
@@ -112,15 +112,7 @@ export async function approveUser(req: AuthenticatedRequest, res: Response) {
     try {
       await connectRcon();
 
-      if(user.gameType === 'Java Edition') {
-        await sendRconCommand(`easywl add ${sanitizedUsername}`);
-      } else if (user.gameType === 'Bedrock Edition') {
-        // Add dot prefix for Bedrock players (Floodgate requirement)
-        await sendRconCommand(`easywl add .${sanitizedUsername}`);
-      } else {
-        throw new Error('Invalid game type');
-      }
-
+      await sendRconCommand(`easywl add ${accountName}`);
       await sendRconCommand(`easywl reload`);
     } catch (rconError) {
       // Log RCON error but don't crash - update database anyway
@@ -159,9 +151,9 @@ export async function rejectUser(req: AuthenticatedRequest, res: Response) {
     }
 
     // Sanitize username to prevent command injection
-    const sanitizedUsername = sanitizeUsername(user.minecraftUsername);
+    const accountName = whitelistUsername(user.minecraftUsername, user.gameType);
     
-    if (!sanitizedUsername) {
+    if (!accountName) {
       res.status(400).json({ error: 'Invalid username format' });
       return;
     }
@@ -169,15 +161,7 @@ export async function rejectUser(req: AuthenticatedRequest, res: Response) {
     try {
       await connectRcon();
 
-      if(user.gameType === 'Java Edition') {
-        await sendRconCommand(`easywl remove ${sanitizedUsername}`);
-      } else if (user.gameType === 'Bedrock Edition') {
-        // Remove with dot prefix for Bedrock players (Floodgate requirement)
-        await sendRconCommand(`easywl remove .${sanitizedUsername}`);
-      } else {
-        throw new Error('Invalid game type');
-      }
-      
+      await sendRconCommand(`easywl remove ${accountName}`);
       await sendRconCommand(`easywl reload`);
     } catch (rconError) {
       // Log RCON error but don't crash - update database anyway

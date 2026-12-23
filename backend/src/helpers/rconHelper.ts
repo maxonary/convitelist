@@ -25,20 +25,16 @@ let rcon: Rcon | null = null;
  * Only allows specific whitelisted commands to prevent injection
  */
 function validateCommand(command: string): boolean {
-  // Only allow specific command patterns
-  const allowedPatterns = [
-    /^easywl\s+(add|remove|reload)\s+[\w.]+$/i, // easywl commands with usernames
-  ];
-  
-  return allowedPatterns.some(pattern => pattern.test(command.trim()));
+  return /^easywl\s+(?:(?:add|remove)\s+\.?[\w]+|reload)$/i.test(command.trim());
 }
 
-/**
- * Sanitizes username input to prevent command injection
- */
-export function sanitizeUsername(username: string): string {
-  // Remove any characters that could be used for command injection
-  return username.replace(/[;&|`$(){}[\]<>]/g, '').trim();
+/** Format the account name the same way Floodgate exposes it to Paper. */
+export function whitelistUsername(username: string, gameType: string): string | undefined {
+  if (gameType === 'Java Edition' && /^\w{3,16}$/.test(username)) return username;
+  if (gameType === 'Bedrock Edition' && /^\w[\w ]{1,14}\w$/.test(username)) {
+    return `.${username.replace(/ /g, '_')}`;
+  }
+  return undefined;
 }
 
 /**
