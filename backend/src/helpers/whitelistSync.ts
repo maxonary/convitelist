@@ -1,5 +1,5 @@
 import prisma from '../lib/prisma';
-import { connectRcon, sendRconCommand, disconnectRcon, sanitizeUsername } from './rconHelper';
+import { connectRcon, sendRconCommand, disconnectRcon, whitelistUsername } from './rconHelper';
 
 /**
  * Syncs all approved users from the database to the Minecraft server whitelist
@@ -44,9 +44,9 @@ export async function syncWhitelistOnStartup(): Promise<void> {
     // Add each approved user to the whitelist
     for (const user of approvedUsers) {
       try {
-        const sanitizedUsername = sanitizeUsername(user.minecraftUsername);
+        const accountName = whitelistUsername(user.minecraftUsername, user.gameType);
         
-        if (!sanitizedUsername) {
+        if (!accountName) {
           console.warn(`[WhitelistSync] Skipping user ${user.minecraftUsername} (ID: ${user.id}) - invalid username format`);
           errorCount++;
           continue;
@@ -55,18 +55,8 @@ export async function syncWhitelistOnStartup(): Promise<void> {
         // Add user to whitelist based on game type
         // EasyWhitelist will handle duplicates gracefully (users already on whitelist will be skipped)
         try {
-          if (user.gameType === 'Java Edition') {
-            await sendRconCommand(`easywl add ${sanitizedUsername}`);
-            console.log(`[WhitelistSync] Added Java user: ${sanitizedUsername}`);
-          } else if (user.gameType === 'Bedrock Edition') {
-            // Add dot prefix for Bedrock players (Floodgate requirement)
-            await sendRconCommand(`easywl add .${sanitizedUsername}`);
-            console.log(`[WhitelistSync] Added Bedrock user: .${sanitizedUsername}`);
-          } else {
-            console.warn(`[WhitelistSync] Skipping user ${user.minecraftUsername} (ID: ${user.id}) - unknown game type: ${user.gameType}`);
-            errorCount++;
-            continue;
-          }
+          await sendRconCommand(`easywl add ${accountName}`);
+          console.log(`[WhitelistSync] Added user: ${accountName}`);
           successCount++;
         } catch (rconError) {
           // If RCON connection is lost, try to reconnect once
@@ -76,14 +66,8 @@ export async function syncWhitelistOnStartup(): Promise<void> {
             try {
               await connectRcon();
               // Retry the command
-                  if (user.gameType === 'Java Edition') {
-                    await sendRconCommand(`easywl add ${sanitizedUsername}`);
-                    console.log(`[WhitelistSync] Added Java user: ${sanitizedUsername} (after reconnect)`);
-                  } else if (user.gameType === 'Bedrock Edition') {
-                    // Add dot prefix for Bedrock players (Floodgate requirement)
-                    await sendRconCommand(`easywl add .${sanitizedUsername}`);
-                    console.log(`[WhitelistSync] Added Bedrock user: .${sanitizedUsername} (after reconnect)`);
-              }
+              await sendRconCommand(`easywl add ${accountName}`);
+              console.log(`[WhitelistSync] Added user: ${accountName} (after reconnect)`);
               successCount++;
             } catch (retryError) {
               console.error(`[WhitelistSync] Failed to reconnect or add user ${user.minecraftUsername} (ID: ${user.id}):`, retryError instanceof Error ? retryError.message : retryError);
