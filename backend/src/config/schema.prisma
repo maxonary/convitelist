@@ -38,3 +38,10 @@ model WhitelistChange {
   approved    Boolean
   revision    Int     @default(0)
 }
+
+model ServerConnection {
+  id          Int    @id
+  address     String
+  javaPort    Int
+  bedrockPort Int
+}

@@ -7,6 +7,7 @@ import Button from "./Button";
 import { apiJwt, setAuthToken } from "../api";
 import "../styles/Minecraft.css";
 import TitleImage from "./TitleImage";
+import ServerConnectionSettings from "./ServerConnectionSettings";
 
 function Dashboard() {
   const signOut = useSignOut();
@@ -78,6 +79,7 @@ function Dashboard() {
     <div className="container">
       <TitleImage src="/dashboard.png" alt="Dashboard"/>
       <UserTable />
+      <ServerConnectionSettings />
       <br />
       <div className="menu-dashboard">
         {error && <div className="error">{error}</div>}

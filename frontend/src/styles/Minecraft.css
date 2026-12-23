@@ -205,3 +205,21 @@ grid-gap: 8px;
 .error-message {
   color: red;
 }
+.server-connection-settings {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.server-connection-settings label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.server-join a {
+  text-align: center;
+  text-decoration: none;
+}
+
+.server-addresses {
+  overflow-wrap: anywhere;
+}

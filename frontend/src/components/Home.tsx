@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AxiosError } from 'axios';
 import { isAxiosError } from '../utils/isAxiosError';
 import { isValidUsername } from '../utils/isValidUsername';
-import { isAndroid, isIOS } from 'react-device-detect';
+import { bedrockJoinUrl, defaultServerConnection, javaServerAddress, ServerConnection } from '../utils/serverConnection';
 import { api, apiStatus } from '../api';
 import '../styles/Minecraft.css';
 import TitleImage from './TitleImage';
@@ -19,6 +19,23 @@ const Home = () => {
   const [wakePending, setWakePending] = useState(false);
   const wakeUntil = useRef(0);
   const navigate = useNavigate();
+  const [connection, setConnection] = useState(defaultServerConnection);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const refresh = () => {
+      api.get<ServerConnection | null>('/api/server-connection', { signal: controller.signal, timeout: 6000 })
+        .then(({ data }) => { if (!controller.signal.aborted) setConnection(data ?? defaultServerConnection()); })
+        .catch(() => {});
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setUsername(e.target.value);
@@ -108,10 +125,6 @@ const Home = () => {
   }, []);
 
   const startClick = async () => {
-    if (serverStatus === 'Running') {
-      openApp();
-      return;
-    }
     if (serverStatus !== 'Sleeping' || wakePending) return;
     setWakePending(true);
     setWakeError("");
@@ -149,14 +162,14 @@ const Home = () => {
 
   const serverStatusLink = process.env.REACT_APP_SERVER_STATUS_URL;
 
-  const serverName = process.env.REACT_APP_SERVER_NAME || 'Minecraft';
-  const serverIp = process.env.REACT_APP_SERVER_IP || window.location.hostname;
-  const serverPort = process.env.REACT_APP_SERVER_PORT || '19132';
+  const javaAddress = javaServerAddress(connection);
 
-  const openApp = () => {
-    const server = encodeURIComponent(`${serverName}|${serverIp}:${serverPort}`);
-    if (isIOS || isAndroid) {
-      window.location.assign(`minecraft://?addExternalServer=${server}`);
+  const copyJavaAddress = async () => {
+    try {
+      await navigator.clipboard.writeText(javaAddress);
+      setCopied(true);
+    } catch {
+      setCopied(false);
     }
   };
 
@@ -189,7 +202,7 @@ return (
           </button>
           <div className="double">
             <button className="item full" onClick={startClick}
-              disabled={wakePending || (serverStatus !== 'Sleeping' && !(serverStatus === 'Running' && (isIOS || isAndroid)))}>
+              disabled={wakePending || serverStatus !== 'Sleeping'}>
               <div className="title">
                 <div className="standard-text">
                   {wakePending ? 'Sending wake-up request…' : getTexts(serverStatus).buttonText}
@@ -201,6 +214,16 @@ return (
             </button>
           </div>
           {wakeError && <p role="alert">{wakeError}</p>}
+          <div className="double server-join">
+            <a className="item full" href={bedrockJoinUrl(connection)}>Join in Bedrock</a>
+            <button type="button" className="item full" onClick={copyJavaAddress}>
+              {copied ? 'Java address copied' : 'Copy Java address'}
+            </button>
+          </div>
+          <p className="server-addresses">
+            Java <code>{javaAddress}</code><br />
+            Bedrock <code>{connection.address}</code>, port <code>{connection.bedrockPort}</code>
+          </p>
           <div className="item full lang">
           <button className="title">
             <a className="standard-text" href={serverStatusLink} target="_blank" rel="noopener noreferrer">
