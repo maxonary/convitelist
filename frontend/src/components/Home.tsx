@@ -209,13 +209,11 @@ const Home = () => {
         <div className="home-actions home-join">
           <div className="home-join-option">
             <a className="item title" href={bedrockJoinUrl(connection)}>Join in Bedrock</a>
-            <code>{connection.address}:{connection.bedrockPort}</code>
           </div>
           <div className="home-join-option">
             <button type="button" className="item title" onClick={copyJavaAddress}>
               {copied ? 'Java address copied' : 'Copy Java address'}
             </button>
-            <code>{javaAddress}</code>
           </div>
         </div>
         {serverStatusLink && <a className="standard-text" href={serverStatusLink}>Server status</a>}

@@ -272,13 +272,6 @@ body:has(.home-page) {
   text-align: center;
 }
 
-.home-join-option code {
-  padding: 2px 6px;
-  font: 0.78rem/1.35 ui-monospace, monospace;
-  color: #eee3d7;
-  overflow-wrap: anywhere;
-}
-
 .home-alert {
   padding: 4px;
   text-align: center;
