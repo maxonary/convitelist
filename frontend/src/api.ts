@@ -19,6 +19,26 @@ export const apiJwt = axios.create({
   },
 });
 
+// The CSRF token is tied to the API session cookie.
+for (const client of [api, apiJwt]) {
+  const sessionClient = axios.create({
+    baseURL: client.defaults.baseURL,
+    withCredentials: true,
+    timeout: 8000,
+  });
+  client.interceptors.request.use(async config => {
+    const method = (config.method ?? 'get').toLowerCase();
+    if (['get', 'head', 'options'].includes(method)) return config;
+    const session = await sessionClient.get('/api', { signal: config.signal });
+    const csrfToken = session.headers['x-csrf-token'];
+    if (typeof csrfToken === 'string') {
+      config.headers.set('X-CSRF-Token', csrfToken);
+      config.withCredentials = true;
+    }
+    return config;
+  });
+}
+
 // Token storage for interceptor
 // This will be set by components that use useAuthToken hook
 let currentToken: string | null = null;

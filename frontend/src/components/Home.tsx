@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AxiosError } from 'axios';
 import { isAxiosError } from '../utils/isAxiosError';
@@ -14,7 +14,10 @@ const Home = () => {
   const [gameType, setGameType] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [serverStatus, setServerStatus] = useState("");
+  const [serverStatus, setServerStatus] = useState("Checking server status…");
+  const [wakeError, setWakeError] = useState("");
+  const [wakePending, setWakePending] = useState(false);
+  const wakeUntil = useRef(0);
   const navigate = useNavigate();
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -57,7 +60,6 @@ const Home = () => {
       setUsername("");
       setGameType("");
       setSuccessMessage("Success");
-      openApp()
   
     } catch (error) {
       setSuccessMessage("");
@@ -69,70 +71,60 @@ const Home = () => {
     }
   };
 
-  // Function to fetch server status
-  const fetchServerStatus = () => {
-    // Try backend API status endpoint first, fallback to direct status service
-    api.get('/api/status')
-      .then(response => setServerStatus(response.data.status))
-      .catch(() => {
-        // Fallback to direct status service if backend proxy is unavailable
-        if (process.env.REACT_APP_STATUS_API_URL) {
-          apiStatus.get('/status')
-            .then(response => setServerStatus(response.data.status))
-            .catch(() => {
-              setServerStatus("Status service unavailable");
-            });
-        } else {
-          setServerStatus("Status service unavailable");
-        }
-      });
-  };
-
   useEffect(() => {
-    const url = window.location.host;
-    document.title = `Add to Whitelist - ${url}`;
-    
-    // Fetch status immediately
-    fetchServerStatus();
-    
-    // Set up polling to fetch status every 5 seconds
-    const statusInterval = setInterval(() => {
-      fetchServerStatus();
-    }, 5000); // Poll every 5 seconds
-    
-    // Cleanup interval on unmount
-    return () => {
-      clearInterval(statusInterval);
-    };
-  }, []);  
+    document.title = `Add to Whitelist - ${window.location.host}`;
+    const controller = new AbortController();
+    let refreshTimer: ReturnType<typeof setTimeout>;
+    let fetching = false;
+    const options = { signal: controller.signal, timeout: 6000 };
 
-  const startClick = () => {
-      console.log('WakeUp');
-      // Try backend API wakeup endpoint first, fallback to direct status service
-      api.post('/api/status/wakeup', {})
-          .then((response) => { 
-            console.log('WakeUp Success', response);
-            // Update status immediately after wake-up attempt
-            fetchServerStatus();
-            openApp();
-           })
-          .catch(() => {
-            // Fallback to direct status service if backend proxy is unavailable
-            if (process.env.REACT_APP_STATUS_API_URL) {
-              apiStatus.post('/wakeup', {})
-                .then((response) => { 
-                  console.log('WakeUp Success (direct)', response);
-                  // Update status immediately after wake-up attempt
-                  fetchServerStatus();
-                  openApp();
-                })
-                .catch((error) => { 
-                  console.log('WakeUp Error', error); 
-                });
-            } else {
-              console.log('WakeUp Error: No status service URL configured');
-            }
-          });
+    const refresh = async () => {
+      if (fetching || controller.signal.aborted) return;
+      clearTimeout(refreshTimer);
+      fetching = true;
+      try {
+        const response = await api.get('/api/status', options).catch(error => {
+          if (!process.env.REACT_APP_STATUS_API_URL || controller.signal.aborted) throw error;
+          return apiStatus.get('/status', options);
+        });
+        if (controller.signal.aborted) return;
+        const status = response.data.status;
+        if (status === 'Running') wakeUntil.current = 0;
+        setServerStatus(status === 'Sleeping' && Date.now() < wakeUntil.current ? 'Starting' : status);
+      } catch {
+        if (!controller.signal.aborted) setServerStatus("Status service unavailable");
+      } finally {
+        fetching = false;
+        if (!controller.signal.aborted) refreshTimer = setTimeout(refresh, 3000);
+      }
+    };
+    void refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      controller.abort();
+      clearTimeout(refreshTimer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+
+  const startClick = async () => {
+    if (serverStatus === 'Running') {
+      openApp();
+      return;
+    }
+    if (serverStatus !== 'Sleeping' || wakePending) return;
+    setWakePending(true);
+    setWakeError("");
+    wakeUntil.current = Date.now() + 20000;
+    try {
+      const response = await api.post('/api/status/wakeup', {}, { timeout: 12000 });
+      setServerStatus(response.data.status === 'Running' ? 'Running' : 'Starting');
+    } catch {
+      wakeUntil.current = 0;
+      setWakeError("Couldn't wake the server. Try again once its status refreshes.");
+    } finally {
+      setWakePending(false);
+    }
   };
 
   const getTexts = (status: string) => {
@@ -157,28 +149,17 @@ const Home = () => {
 
   const serverStatusLink = process.env.REACT_APP_SERVER_STATUS_URL;
 
-  const serverName = process.env.REACT_APP_SERVER_NAME;
-  const serverIp = process.env.REACT_APP_SERVER_IP;
-  const serverPort = process.env.REACT_APP_SERVER_PORT;
+  const serverName = process.env.REACT_APP_SERVER_NAME || 'Minecraft';
+  const serverIp = process.env.REACT_APP_SERVER_IP || window.location.hostname;
+  const serverPort = process.env.REACT_APP_SERVER_PORT || '19132';
 
-  const openApp = () => {  
-    if (isIOS) {
-      // Open iOS app
-      window.location.replace(`minecraft://?addExternalServer=${serverName}|${serverIp}:${serverPort}`);
-      // Redirect to App Store if app is not installed
-      setTimeout(() => {
-        window.location.replace("https://apps.apple.com/de/app/minecraft/id479516143");
-      }, 10000);
-    } else if (isAndroid) {
-      // Open Android app
-      window.location.replace(`intent://play/#Intent;scheme=minecraft;package=com.mojang.minecraftpe;end`);
-      // Redirect to Play Store if app is not installed
-      setTimeout(() => {
-        window.location.replace("https://play.google.com/store/apps/details?id=com.mojang.minecraftpe");
-      }, 10000);
+  const openApp = () => {
+    const server = encodeURIComponent(`${serverName}|${serverIp}:${serverPort}`);
+    if (isIOS || isAndroid) {
+      window.location.assign(`minecraft://?addExternalServer=${server}`);
     }
   };
-  
+
 return (
     <div className="container">
       <TitleImage src="/whitelist.png" alt="Whitelist" style={{marginBottom: "20px", cursor: "default"}}/>
@@ -207,21 +188,19 @@ return (
             </div>
           </button>
           <div className="double">
-            <button className="item full" onClick={serverStatus === "Error fetching status" ? openApp : startClick}>
+            <button className="item full" onClick={startClick}
+              disabled={wakePending || (serverStatus !== 'Sleeping' && !(serverStatus === 'Running' && (isIOS || isAndroid)))}>
               <div className="title">
-                {serverStatus === "Error fetching status" ? (
-                  "Error fetching status"
-                ) : (
-                  <div className="standard-text">
-                    {getTexts(serverStatus).buttonText}
-                  </div>
-                )}
+                <div className="standard-text">
+                  {wakePending ? 'Sending wake-up request…' : getTexts(serverStatus).buttonText}
+                </div>
               </div>
             </button>
             <button className="item full" onClick={() => navigate("/admin/login")}>
               <div className="title">Admin Login</div>
             </button>
           </div>
+          {wakeError && <p role="alert">{wakeError}</p>}
           <div className="item full lang">
           <button className="title">
             <a className="standard-text" href={serverStatusLink} target="_blank" rel="noopener noreferrer">
