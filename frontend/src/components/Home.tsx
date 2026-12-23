@@ -173,66 +173,54 @@ const Home = () => {
     }
   };
 
-return (
-    <div className="container">
-      <TitleImage src="/whitelist.png" alt="Whitelist" style={{marginBottom: "20px", cursor: "default"}}/>
+  return (
+    <main className="container home-page">
+      <TitleImage src="/whitelist.png" alt="Whitelist" />
       <SplashText />
-        <div className="menu">
-          <div className="item full">
-            <input 
-              type="text" 
-              className="title blinking" 
-              placeholder="Enter Minecraft Username"
-              value={username}
-              onChange={handleInputChange}
-            />
-          </div>
-          <button className="item full" onClick={toggleGameType}>
-            <div className="title">{gameType === "" ? "Select Game Type" : gameType}</div>
+      <div className="home-menu">
+        <div className="item">
+          <input
+            type="text"
+            className="title blinking"
+            aria-label="Minecraft username"
+            placeholder="Enter Minecraft Username"
+            value={username}
+            onChange={handleInputChange}
+          />
+        </div>
+        <button className="item title" onClick={toggleGameType}>
+          {gameType || 'Select Game Type'}
+        </button>
+        <button className="item title" onClick={createUser}>
+          {successMessage ? <span className="success-message">{successMessage}</span>
+            : errorMessage ? <span className="error-message">{errorMessage}</span>
+              : 'Submit to Whitelist'}
+        </button>
+
+        <div className="home-actions">
+          <button className="item title" onClick={startClick}
+            disabled={wakePending || serverStatus !== 'Sleeping'}>
+            {wakePending ? 'Sending wake-up request…' : getTexts(serverStatus).buttonText}
           </button>
-          <button className="item full" onClick={createUser}>
-            <div className="title">
-              {successMessage ? 
-                  <span className='success-message'>{successMessage}</span> 
-                : errorMessage ? 
-                  <span className='error-message'>{errorMessage}</span> 
-                : "Submit to Whitelist"
-              }
-            </div>
-          </button>
-          <div className="double">
-            <button className="item full" onClick={startClick}
-              disabled={wakePending || serverStatus !== 'Sleeping'}>
-              <div className="title">
-                <div className="standard-text">
-                  {wakePending ? 'Sending wake-up request…' : getTexts(serverStatus).buttonText}
-                </div>
-              </div>
-            </button>
-            <button className="item full" onClick={() => navigate("/admin/login")}>
-              <div className="title">Admin Login</div>
-            </button>
+          <button className="item title" onClick={() => navigate('/admin/login')}>Admin Login</button>
+        </div>
+        {wakeError && <p className="home-alert" role="alert">{wakeError}</p>}
+
+        <div className="home-actions home-join">
+          <div className="home-join-option">
+            <a className="item title" href={bedrockJoinUrl(connection)}>Join in Bedrock</a>
+            <code>{connection.address}:{connection.bedrockPort}</code>
           </div>
-          {wakeError && <p role="alert">{wakeError}</p>}
-          <div className="double server-join">
-            <a className="item full" href={bedrockJoinUrl(connection)}>Join in Bedrock</a>
-            <button type="button" className="item full" onClick={copyJavaAddress}>
+          <div className="home-join-option">
+            <button type="button" className="item title" onClick={copyJavaAddress}>
               {copied ? 'Java address copied' : 'Copy Java address'}
             </button>
+            <code>{javaAddress}</code>
           </div>
-          <p className="server-addresses">
-            Java <code>{javaAddress}</code><br />
-            Bedrock <code>{connection.address}</code>, port <code>{connection.bedrockPort}</code>
-          </p>
-          <div className="item full lang">
-          <button className="title">
-            <a className="standard-text" href={serverStatusLink} target="_blank" rel="noopener noreferrer">
-                {getTexts(serverStatus).emoji}
-            </a>
-          </button>
         </div>
+        {serverStatusLink && <a className="standard-text" href={serverStatusLink}>Server status</a>}
       </div>
-    </div>
+    </main>
   );
 }
 

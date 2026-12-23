@@ -37,7 +37,7 @@ export default function ServerConnectionSettings() {
   };
 
   return (
-    <form onSubmit={save} className="menu-dashboard">
+    <form onSubmit={save} className="server-connection-form">
       <fieldset disabled={loading || saving} className="server-connection-settings">
         <legend>Server connection</legend>
         <label>
