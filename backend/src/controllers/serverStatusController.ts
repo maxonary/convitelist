@@ -1,74 +1,52 @@
 import { Request, Response } from 'express';
 
-const SLEEPING_SERVER_URL = process.env.SLEEPING_SERVER_URL || 'http://localhost:5000';
+const sleepingServerUrl = (process.env.SLEEPING_SERVER_URL || 'http://localhost:5000')
+  .replace(/\/+$/, '');
 
-/**
- * Get the status of the Minecraft server (via sleeping server)
- */
-export const getServerStatus = async (req: Request, res: Response) => {
+async function getSleepingStatus() {
+  const response = await fetch(`${sleepingServerUrl}/status`, {
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(`Sleeper returned HTTP ${response.status}`);
+  const data = await response.json();
+  if (typeof data?.status !== 'string') throw new Error('Sleeper returned an invalid status');
+  return data;
+}
+
+export const getServerStatus = async (_req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store');
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-    
-    const response = await fetch(`${SLEEPING_SERVER_URL}/status`, {
-      method: 'GET',
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-    
-    clearTimeout(timeoutId);
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
-    const data = await response.json();
-    res.status(200).json(data);
+    res.json(await getSleepingStatus());
   } catch (error) {
-    console.error('[ServerStatus] Error fetching server status:', error instanceof Error ? error.message : error);
-    res.status(503).json({ 
-      status: 'Status service unavailable',
-      error: 'Unable to connect to sleeping server' 
-    });
+    console.error('[ServerStatus] Could not read sleeper status:', error);
+    res.status(503).json({ status: 'Status service unavailable' });
   }
 };
 
-/**
- * Wake up the Minecraft server (via sleeping server)
- */
-export const wakeUpServer = async (req: Request, res: Response) => {
+async function requestWakeUp() {
+  const { status } = await getSleepingStatus();
+  if (status === 'Running' || status === 'Starting') return status;
+  if (status !== 'Sleeping') throw new Error(`Cannot wake server in state ${status}`);
+
+  const response = await fetch(`${sleepingServerUrl}/wakeup?action=wake`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error(`Sleeper returned HTTP ${response.status}`);
+  await response.text();
+  return 'Starting';
+}
+
+let pendingWakeUp: Promise<string> | undefined;
+
+export const wakeUpServer = async (_req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store');
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-    
-    const response = await fetch(`${SLEEPING_SERVER_URL}/wakeup`, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({}),
-    });
-    
-    clearTimeout(timeoutId);
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    
-    const data = await response.text(); // wakeup endpoint returns plain text "received"
-    res.status(200).json({ 
-      message: 'Server wake-up command sent',
-      response: data 
-    });
+    pendingWakeUp ??= requestWakeUp().finally(() => { pendingWakeUp = undefined; });
+    const status = await pendingWakeUp;
+    res.status(status === 'Starting' ? 202 : 200).json({ status });
   } catch (error) {
-    console.error('[ServerStatus] Error waking up server:', error instanceof Error ? error.message : error);
-    res.status(503).json({ 
-      error: 'Unable to wake up server',
-      message: error instanceof Error ? error.message : 'Unknown error'
-    });
+    console.error('[ServerStatus] Could not wake sleeper:', error);
+    res.status(503).json({ message: 'Unable to wake up server' });
   }
 };
-
