@@ -213,6 +213,7 @@ body:has(.home-page) {
 
 .home-page {
   width: min(440px, calc(100vw - 32px));
+  margin-inline: auto;
   padding-block: 36px;
 }
 
@@ -309,7 +310,7 @@ body:has(.home-page) {
   min-height: 36px;
 }
 
-@media (max-width: 380px) {
+@media (max-width: 480px) {
   .home-join {
     grid-template-columns: minmax(0, 1fr);
   }

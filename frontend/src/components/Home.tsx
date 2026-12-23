@@ -174,7 +174,7 @@ const Home = () => {
   };
 
   return (
-    <main className="container home-page">
+    <main className="home-page">
       <TitleImage src="/whitelist.png" alt="Whitelist" />
       <SplashText />
       <div className="home-menu">
