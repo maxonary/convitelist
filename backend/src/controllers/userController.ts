@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AuthenticatedRequest } from '../types/types';
-import { connectRcon, disconnectRcon, sendRconCommand, whitelistUsername } from '../helpers/rconHelper';
+import { whitelistUsername } from '../helpers/rconHelper';
+import { queueWhitelistChange, refreshWhitelist } from '../helpers/whitelistSync';
 import { isValidUsername } from '../utils/isValidUsername';
 
 const prisma = new PrismaClient();
@@ -81,7 +82,12 @@ export const deleteUserById = async (req: Request, res: Response) => {
       return;
     }
 
-    await prisma.user.delete({ where: { id: userId } });
+    const accountName = whitelistUsername(user.minecraftUsername, user.gameType);
+    await prisma.$transaction(async tx => {
+      const deleted = await tx.user.delete({ where: { id: userId } });
+      if (deleted.approved && accountName) await queueWhitelistChange(tx, accountName, false);
+    });
+    void refreshWhitelist();
 
     res.status(200).json({ message: 'User deleted successfully' });
   } catch (error) {
@@ -89,102 +95,32 @@ export const deleteUserById = async (req: Request, res: Response) => {
   }
 }
 
-// 
-
-export async function approveUser(req: AuthenticatedRequest, res: Response) {
+async function updateApproval(req: AuthenticatedRequest, res: Response, approved: boolean) {
   try {
     const userId = parseInt(req.params.userId, 10);
     const user = await prisma.user.findUnique({ where: { id: userId } });
-
     if (!user) {
       res.status(404).json({ error: 'User not found' });
       return;
     }
 
-    // Sanitize username to prevent command injection
     const accountName = whitelistUsername(user.minecraftUsername, user.gameType);
-    
     if (!accountName) {
       res.status(400).json({ error: 'Invalid username format' });
       return;
     }
 
-    try {
-      await connectRcon();
-
-      await sendRconCommand(`easywl add ${accountName}`);
-      await sendRconCommand(`easywl reload`);
-    } catch (rconError) {
-      // Log RCON error but don't crash - update database anyway
-      const errorMessage = rconError instanceof Error ? rconError.message : String(rconError);
-      console.warn(`[approveUser] RCON error (Minecraft server may not be running): ${errorMessage}`);
-      // Continue to update the database even if RCON fails
-      // The whitelist sync on startup will handle adding the user when the server is available
-    } finally {
-      // Always disconnect, even if there was an error
-      try {
-        disconnectRcon();
-      } catch {
-        // Ignore disconnect errors - connection might not have been established
-      }
-    }
-
-    const updatedUser = await prisma.user.update({
-      where: { id: userId },
-      data: { approved: true },
+    const updatedUser = await prisma.$transaction(async tx => {
+      const updated = await tx.user.update({ where: { id: userId }, data: { approved } });
+      await queueWhitelistChange(tx, accountName, approved);
+      return updated;
     });
-
+    void refreshWhitelist();
     res.status(200).json(updatedUser);
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
   }
 }
 
-export async function rejectUser(req: AuthenticatedRequest, res: Response) {
-  try {
-    const userId = parseInt(req.params.userId, 10);
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-
-    if (!user) {
-      res.status(404).json({ error: 'User not found' });
-      return;
-    }
-
-    // Sanitize username to prevent command injection
-    const accountName = whitelistUsername(user.minecraftUsername, user.gameType);
-    
-    if (!accountName) {
-      res.status(400).json({ error: 'Invalid username format' });
-      return;
-    }
-
-    try {
-      await connectRcon();
-
-      await sendRconCommand(`easywl remove ${accountName}`);
-      await sendRconCommand(`easywl reload`);
-    } catch (rconError) {
-      // Log RCON error but don't crash - update database anyway
-      const errorMessage = rconError instanceof Error ? rconError.message : String(rconError);
-      console.warn(`[rejectUser] RCON error (Minecraft server may not be running): ${errorMessage}`);
-      // Continue to update the database even if RCON fails
-      // The whitelist sync on startup will handle removing the user when the server is available
-    } finally {
-      // Always disconnect, even if there was an error
-      try {
-        disconnectRcon();
-      } catch {
-        // Ignore disconnect errors - connection might not have been established
-      }
-    }
-
-    const updatedUser = await prisma.user.update({
-      where: { id: userId },
-      data: { approved: false },
-    });
-
-    res.status(200).json(updatedUser);
-  } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
-  }
-}
+export const approveUser = (req: AuthenticatedRequest, res: Response) => updateApproval(req, res, true);
+export const rejectUser = (req: AuthenticatedRequest, res: Response) => updateApproval(req, res, false);

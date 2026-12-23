@@ -33,3 +33,8 @@ model InvitationCode {
   code     String   @unique
   used     Boolean  @default(false)
 }
+model WhitelistChange {
+  accountName String  @id
+  approved    Boolean
+  revision    Int     @default(0)
+}
