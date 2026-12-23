@@ -13,6 +13,7 @@ import authRoutes from '../routes/authRoutes';
 import invitationRoutes from '../routes/invitationRoutes';
 import userRoutes from '../routes/userRoutes';
 import serverStatusRoutes from '../routes/serverStatusRoutes';
+import serverConnectionRoutes from '../routes/serverConnectionRoutes';
 import csurf from "csurf";
 
 dotenv.config();
@@ -208,5 +209,6 @@ app.use('/api/auth', authRoutes);
 app.use('/api/invitation', authMiddleware, invitationRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/status', serverStatusRoutes);
+app.use('/api/server-connection', serverConnectionRoutes);
 
 export default app;

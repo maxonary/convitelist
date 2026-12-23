@@ -205,3 +205,106 @@ grid-gap: 8px;
 .error-message {
   color: red;
 }
+
+body:has(.home-page) {
+  height: auto;
+  min-height: 100dvh;
+}
+
+.home-page {
+  width: min(440px, calc(100vw - 32px));
+  margin-inline: auto;
+  padding-block: 36px;
+}
+
+.home-page .title-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100px;
+  margin: 0 auto;
+  cursor: default;
+}
+
+.home-page .subtitle {
+  position: static;
+  width: max-content;
+  max-width: 100%;
+  margin: 2px 6px 24px auto;
+  font-size: 15px;
+  transform: rotate(-8deg);
+  animation: none;
+}
+
+.home-menu,
+.home-join-option {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.home-menu .title {
+  min-height: 40px;
+  padding: 6px 8px;
+}
+
+.home-menu .item.title {
+  border: 2px solid #000;
+}
+
+.home-menu button:disabled {
+  cursor: default;
+}
+
+.home-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.home-join {
+  margin-top: 12px;
+}
+
+.home-join-option {
+  align-content: start;
+  text-align: center;
+}
+
+.home-alert {
+  padding: 4px;
+  text-align: center;
+}
+
+.server-connection-form {
+  width: min(440px, calc(100vw - 32px));
+  margin: 18px auto;
+}
+
+.server-connection-settings {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.server-connection-settings label {
+  display: grid;
+  gap: 4px;
+}
+
+.server-connection-settings input {
+  min-width: 0;
+  padding: 6px 8px;
+}
+
+.server-connection-settings button {
+  min-height: 36px;
+}
+
+@media (max-width: 480px) {
+  .home-join {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
